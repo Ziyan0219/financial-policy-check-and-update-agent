@@ -1,0 +1,68 @@
+[
+  {
+    "policy_name": "《党政机关厉行节约反对浪费条例》",
+    "original_title": "《求是》杂志发表习近平总书记重要文章《坚定不移推进高水平对外开放》07-15",
+    "deprecation_date": "2025-12-23",
+    "deprecation_basis": "《求是》杂志发表习近平总书记重要文章《坚定不移推进高水平对外开放》07-15",
+    "deprecation_url": "https://www.amac.org.cn/hydj/xxgcddesdjs/202507/t20250715_26813.html",
+    "status": "fully_deprecated",
+    "replacement_policy": null,
+    "notes": null,
+    "created_at": "2025-12-23T13:27:03.444327"
+  },
+  {
+    "policy_name": "《求是》",
+    "original_title": "关于发布修订后的《私募投资基金备案指引第3号——私募投资基金变更管理人》的公告10-24",
+    "deprecation_date": "2025-12-23",
+    "deprecation_basis": "关于发布修订后的《私募投资基金备案指引第3号——私募投资基金变更管理人》的公告10-24",
+    "deprecation_url": "https://www.amac.org.cn/xwfb/xhyw/202510/t20251024_26990.html",
+    "status": "updated",
+    "replacement_policy": null,
+    "notes": null,
+    "created_at": "2025-12-23T13:27:04.294324"
+  },
+  {
+    "policy_name": "《坚定不移推进高水平对外开放》",
+    "original_title": "关于发布修订后的《私募投资基金备案指引第3号——私募投资基金变更管理人》的公告10-24",
+    "deprecation_date": "2025-12-23",
+    "deprecation_basis": "关于发布修订后的《私募投资基金备案指引第3号——私募投资基金变更管理人》的公告10-24",
+    "deprecation_url": "https://www.amac.org.cn/xwfb/xhyw/202510/t20251024_26990.html",
+    "status": "updated",
+    "replacement_policy": null,
+    "notes": null,
+    "created_at": "2025-12-23T13:27:04.296224"
+  },
+  {
+    "policy_name": "《通知》",
+    "original_title": "关于发布《公开募集证券投资基金管理人参与上市公司治理管理规则》的公告",
+    "deprecation_date": "2025-12-23",
+    "deprecation_basis": "关于发布《公开募集证券投资基金管理人参与上市公司治理管理规则》的公告",
+    "deprecation_url": "https://www.amac.org.cn/xwfb/tzgg/202505/t20250509_26659.html",
+    "status": "fully_deprecated",
+    "replacement_policy": null,
+    "notes": null,
+    "created_at": "2025-12-23T13:40:50.910301"
+  },
+  {
+    "policy_name": "《中国共产党巡视工作条例》",
+    "original_title": "关于发布《公开募集证券投资基金管理人参与上市公司治理管理规则》的公告",
+    "deprecation_date": "2025-12-23",
+    "deprecation_basis": "关于发布《公开募集证券投资基金管理人参与上市公司治理管理规则》的公告",
+    "deprecation_url": "https://www.amac.org.cn/xwfb/tzgg/202505/t20250509_26659.html",
+    "status": "fully_deprecated",
+    "replacement_policy": null,
+    "notes": null,
+    "created_at": "2025-12-23T13:40:50.913228"
+  },
+  {
+    "policy_name": "《中共中央关于进一步全面深化改革、推进中国式现代化的决定》",
+    "original_title": "关于发布《证券期货业移动应用软件备案 工作指引（试行）》的通知",
+    "deprecation_date": "2025-12-23",
+    "deprecation_basis": "关于发布《证券期货业移动应用软件备案 工作指引（试行）》的通知",
+    "deprecation_url": "https://www.amac.org.cn/xwfb/tzgg/202412/t20241206_26219.html",
+    "status": "fully_deprecated",
+    "replacement_policy": null,
+    "notes": null,
+    "created_at": "2025-12-23T13:40:51.718166"
+  }
+]
