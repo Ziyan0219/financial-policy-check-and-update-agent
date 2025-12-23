@@ -6,6 +6,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from coze_coding_utils.runtime_ctx.context import default_headers
 from utils.helper.graph_helper import is_dev_env
 from tools.policy_search import search_policy
+from tools.policy_crawler import update_policy_database
 
 LLM_CONFIG = "config/agent_llm_config.json"
 
@@ -41,7 +42,7 @@ def build_agent(ctx=None):
     )
     
     # 工具列表
-    tools = [search_policy]
+    tools = [search_policy, update_policy_database]
     
     global in_memory_checkpointer
     agent = create_agent(

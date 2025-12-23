@@ -1,6 +1,7 @@
 import os
 import re
-from typing import List, Tuple
+import json
+from typing import List, Tuple, Optional
 from rank_bm25 import BM25Okapi
 from docx2python import docx2python
 from langchain.tools import tool, ToolRuntime
@@ -8,8 +9,9 @@ from langchain.tools import tool, ToolRuntime
 # 全局变量，用于缓存索引
 _policy_index = None
 _policy_chunks = []
+_CHUNKS_FILE = "assets/policy_chunks.json"
 
-def load_policy_document(file_path: str) -> List[str]:
+def load_policy_document(file_path: str) -> List[Tuple[str, str]]:
     """
     加载DOCX文档，并按条款分割成文本块。
     分割规则：按'第X条'分割，每个块包含条款标题和内容。
@@ -53,6 +55,48 @@ def load_policy_document(file_path: str) -> List[str]:
     print(f"Loaded {len(chunks)} policy chunks")
     return chunks
 
+def save_chunks_to_file(chunks: List[Tuple[str, str]]):
+    """
+    将政策块保存到JSON文件。
+    """
+    workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
+    file_path = os.path.join(workspace_path, _CHUNKS_FILE)
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+    
+    # 转换为可序列化的格式
+    serializable_chunks = []
+    for title, content in chunks:
+        serializable_chunks.append({
+            "title": title,
+            "content": content,
+            "status": "active"  # 默认状态为有效
+        })
+    
+    with open(file_path, 'w', encoding='utf-8') as f:
+        json.dump(serializable_chunks, f, ensure_ascii=False, indent=2)
+    
+    print(f"Saved {len(chunks)} chunks to {file_path}")
+
+def load_chunks_from_file() -> List[Tuple[str, str]]:
+    """
+    从JSON文件加载政策块。
+    """
+    workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
+    file_path = os.path.join(workspace_path, _CHUNKS_FILE)
+    
+    if not os.path.exists(file_path):
+        return []
+    
+    with open(file_path, 'r', encoding='utf-8') as f:
+        serializable_chunks = json.load(f)
+    
+    chunks = []
+    for item in serializable_chunks:
+        chunks.append((item["title"], item["content"]))
+    
+    print(f"Loaded {len(chunks)} chunks from {file_path}")
+    return chunks
+
 def build_bm25_index(chunks: List[Tuple[str, str]]):
     """
     构建BM25索引。
@@ -75,19 +119,60 @@ def get_policy_index():
     """
     global _policy_index, _policy_chunks
     if _policy_index is None:
-        # 文件路径
-        docx_path = "/tmp/agent_docs/基础条款.docx"
-        if not os.path.exists(docx_path):
-            # 尝试从assets目录加载
-            workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
-            docx_path = os.path.join(workspace_path, "assets/基础条款.docx")
+        # 首先尝试从文件加载
+        chunks = load_chunks_from_file()
+        if not chunks:
+            # 如果文件不存在，从原始DOCX加载
+            docx_path = "/tmp/agent_docs/基础条款.docx"
             if not os.path.exists(docx_path):
-                raise FileNotFoundError("Policy document not found.")
-        chunks = load_policy_document(docx_path)
+                # 尝试从assets目录加载
+                workspace_path = os.getenv("COZE_WORKSPACE_PATH", "/workspace/projects")
+                docx_path = os.path.join(workspace_path, "assets/基础条款.docx")
+                if not os.path.exists(docx_path):
+                    raise FileNotFoundError("Policy document not found.")
+            chunks = load_policy_document(docx_path)
+            # 保存到文件
+            save_chunks_to_file(chunks)
+        
         bm25, chunks = build_bm25_index(chunks)
         _policy_index = bm25
         _policy_chunks = chunks
     return _policy_index, _policy_chunks
+
+def add_policy_chunk(title: str, content: str):
+    """
+    添加新的政策条款块。
+    """
+    global _policy_index, _policy_chunks
+    # 确保索引已加载
+    get_policy_index()
+    
+    # 添加到块列表
+    _policy_chunks.append((title, content))
+    
+    # 重建索引
+    _policy_index, _policy_chunks = build_bm25_index(_policy_chunks)
+    
+    # 保存到文件
+    save_chunks_to_file(_policy_chunks)
+    
+    print(f"Added policy chunk: {title[:50]}...")
+
+def get_all_chunks() -> List[Tuple[str, str]]:
+    """
+    获取所有政策块。
+    """
+    _, chunks = get_policy_index()
+    return chunks
+
+def clear_index():
+    """
+    清空索引（用于测试）。
+    """
+    global _policy_index, _policy_chunks
+    _policy_index = None
+    _policy_chunks = []
+    print("Index cleared")
 
 @tool
 def search_policy(query: str, runtime: ToolRuntime) -> str:
