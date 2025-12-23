@@ -112,14 +112,15 @@ class AMACCrawler:
         
         return announcements
     
-    def extract_pdf_links_from_detail(self, soup: BeautifulSoup, page_url: str = None) -> List[str]:
+    def extract_pdf_links_from_detail(self, soup: BeautifulSoup, page_url: str = None, announcement_title: str = None) -> List[str]:
         """
         从公告详情页提取PDF附件链接。
-        优先查找正文区域下方的PDF链接，支持多种常见网站结构。
+        智能查找与公告相关的PDF文件。
         
         Args:
             soup: BeautifulSoup对象
             page_url: 详情页URL，用于解析相对链接
+            announcement_title: 公告标题，用于相关性判断
             
         Returns:
             PDF链接列表
@@ -130,7 +131,38 @@ class AMACCrawler:
         # 使用传入的page_url或默认base_url
         base_url = page_url if page_url else self.base_url
         
-        # 首先，尝试定位正文区域
+        print(f"  Searching for PDF links in detail page...")
+        
+        # 策略1：首先在整个页面查找所有PDF链接
+        all_pdf_links = []
+        for link in soup.find_all('a'):
+            href = link.get('href', '')
+            if not href:
+                continue
+                
+            href_lower = href.lower()
+            if href_lower.endswith('.pdf'):
+                full_url = urljoin(base_url, href)
+                link_text = link.get_text(strip=True)
+                all_pdf_links.append({
+                    'url': full_url,
+                    'relative': href,
+                    'text': link_text,
+                    'parent': link.parent
+                })
+        
+        print(f"    Found {len(all_pdf_links)} PDF links on the page")
+        
+        if not all_pdf_links:
+            return []
+        
+        # 策略2：智能过滤，找到最可能相关的PDF
+        # 优先考虑以下类型的链接：
+        # 1. 链接文本包含"附件"、"下载"等关键词
+        # 2. 链接在正文区域附近
+        # 3. 链接文本与公告标题相关
+        
+        # 首先尝试定位正文区域
         content_selectors = [
             'div.content', 'div.article', 'div.text', 'div.detail',
             'div.news-content', 'div.news-detail', 'div.news-text',
@@ -144,58 +176,74 @@ class AMACCrawler:
         for selector in content_selectors:
             content_area = soup.select_one(selector)
             if content_area:
-                print(f"  Found content area with selector: {selector}")
+                print(f"    Found content area: {selector}")
                 break
         
-        # 如果没有找到特定内容区域，使用整个soup
-        search_areas = [content_area] if content_area else [soup]
-        
-        for area in search_areas:
-            if area is None:
-                continue
-                
-            # 方法1：查找所有PDF链接
-            for link in area.find_all('a'):
-                href = link.get('href', '')
-                if not href:
-                    continue
-                    
-                href_lower = href.lower()
-                if href_lower.endswith('.pdf'):
-                    # 转换为完整URL
-                    full_url = urljoin(base_url, href)
-                    if full_url not in seen_urls:
-                        seen_urls.add(full_url)
-                        pdf_links.append(full_url)
-                        print(f"    Found PDF link: {href}")
+        # 给每个PDF链接评分
+        scored_links = []
+        for pdf_info in all_pdf_links:
+            score = 0
             
-            # 方法2：查找包含特定文本的链接（如"附件"、"下载"、"PDF"）
-            pdf_keywords = ['附件', '下载', 'pdf', 'PDF', '文件', '文档', '附件下载', '下载附件']
+            # 检查链接文本中的关键词
+            link_text_lower = pdf_info['text'].lower()
+            pdf_keywords = ['附件', '下载', '文件', '文档', '通知', '公告', '办法', '指引', '规则']
             for keyword in pdf_keywords:
-                for link in area.find_all('a', string=re.compile(keyword)):
-                    href = link.get('href', '')
-                    if href:
-                        # 检查是否可能是PDF（通过URL模式）
-                        if re.search(r'\.pdf($|\?|#)', href, re.IGNORECASE):
-                            full_url = urljoin(base_url, href)
-                            if full_url not in seen_urls:
-                                seen_urls.add(full_url)
-                                pdf_links.append(full_url)
-                                print(f"    Found PDF link via keyword '{keyword}': {href}")
+                if keyword in link_text_lower:
+                    score += 2
+            
+            # 检查是否在正文区域内或附近
+            if content_area:
+                # 简单检查：如果链接在正文区域内，加分
+                if pdf_info['parent'] in content_area.find_all():
+                    score += 3
+                # 或者链接的某个父元素在正文区域内
+                parent = pdf_info['parent']
+                for _ in range(3):
+                    if parent in content_area.find_all():
+                        score += 2
+                        break
+                    parent = parent.parent if parent.parent else None
+            
+            # 检查链接文本是否与公告标题相关
+            if announcement_title:
+                title_lower = announcement_title.lower()
+                # 简单关键词匹配
+                common_keywords = ['私募', '基金', '投资', '管理', '登记', '备案', '监管']
+                for keyword in common_keywords:
+                    if keyword in title_lower and keyword in link_text_lower:
+                        score += 1
+            
+            # 检查URL路径是否包含当前年份或相关时间信息
+            url_lower = pdf_info['url'].lower()
+            current_year = str(datetime.now().year)
+            if current_year in url_lower:
+                score += 1
+            
+            scored_links.append((score, pdf_info))
         
-        # 方法3：查找所有链接，检查href属性是否包含"pdf"（不区分大小写）
-        for link in soup.find_all('a'):
-            href = link.get('href', '')
-            if href and 'pdf' in href.lower() and not href.lower().endswith('.pdf'):
-                # 可能是指向PDF的链接但没有.pdf扩展名
-                full_url = urljoin(base_url, href)
-                if full_url not in seen_urls:
-                    seen_urls.add(full_url)
-                    pdf_links.append(full_url)
-                    print(f"    Found PDF link via 'pdf' in URL: {href}")
+        # 按分数排序，取分数最高的几个
+        scored_links.sort(key=lambda x: x[0], reverse=True)
         
-        # 去重并返回
-        return list(seen_urls)
+        print(f"    Top 5 scored PDF links:")
+        for i, (score, pdf_info) in enumerate(scored_links[:5]):
+            print(f"      {i+1}. Score: {score}, Text: '{pdf_info['text'][:50]}...', URL: {pdf_info['relative']}")
+        
+        # 返回分数最高的链接（至少分数>0）
+        for score, pdf_info in scored_links:
+            if score > 0 and pdf_info['url'] not in seen_urls:
+                seen_urls.add(pdf_info['url'])
+                pdf_links.append(pdf_info['url'])
+        
+        # 如果没有分数>0的链接，返回所有链接
+        if not pdf_links and all_pdf_links:
+            print(f"    No high-scoring links found, returning all PDF links")
+            for pdf_info in all_pdf_links:
+                if pdf_info['url'] not in seen_urls:
+                    seen_urls.add(pdf_info['url'])
+                    pdf_links.append(pdf_info['url'])
+        
+        print(f"    Selected {len(pdf_links)} PDF links for processing")
+        return pdf_links
     
     def download_pdf(self, pdf_url: str) -> Optional[BytesIO]:
         """下载PDF文件"""
@@ -341,7 +389,7 @@ class AMACCrawler:
                 )
         
         # 提取PDF链接
-        pdf_links = self.extract_pdf_links_from_detail(soup, page_url=announcement['link'])
+        pdf_links = self.extract_pdf_links_from_detail(soup, page_url=announcement['link'], announcement_title=announcement['title'])
         if not pdf_links:
             result['reason'] = 'No PDF attachments found'
             # 输出详情页的部分HTML，用于调试
